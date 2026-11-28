@@ -60,17 +60,6 @@ def make_parser() -> argparse.ArgumentParser:
         help="Release to install (e.g. 0.12.0 or v0.12.0); default is latest",
     )
 
-    mcp_parser = subparsers.add_parser(
-        "mcp",
-        help="Start the MCP server",
-    )
-    mcp_parser.add_argument(
-        "--cwd",
-        type=Path,
-        default=Path.cwd(),
-        help="Workspace root to index (default: current directory)",
-    )
-
     init_parser = subparsers.add_parser(
         "init",
         help="Fully index the workspace",
@@ -80,6 +69,17 @@ def make_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path.cwd(),
         help="Workspace root to initialize (default: current directory)",
+    )
+
+    mcp_parser = subparsers.add_parser(
+        "mcp",
+        help="Start the MCP server",
+    )
+    mcp_parser.add_argument(
+        "--cwd",
+        type=Path,
+        default=Path.cwd(),
+        help="Workspace root to index (default: current directory)",
     )
 
     return parser

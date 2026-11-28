@@ -21,8 +21,13 @@ def test_bare_codeparse_prints_help(
     out = capsys.readouterr().out
     assert help_banner() in out
     assert "usage:" in out
-    assert "mcp" in out
-    assert "init" in out
+    assert (
+        out.index("install")
+        < out.index("uninstall")
+        < out.index("update")
+        < out.index("init")
+        < out.index("mcp")
+    )
     assert "reload" not in out
     assert "sync" not in out
 
