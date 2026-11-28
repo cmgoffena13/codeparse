@@ -48,11 +48,10 @@ CodeParse is a codebase indexer that gives agents fast, accurate, and compact co
 | Command | Description |
 | --- | --- |
 | `install` | Register the MCP server in installed clients and write the skill. |
-| `uninstall` | Remove the codeparse MCP server, skill, and indexes. |
-| `cleanup` | Remove indexes whose workspace directories no longer exist. |
+| `uninstall` | Remove the codeparse MCP server, skill, indexes, and binary. |
 | `update` | Replace the binary with the latest release (`--version` optional) and update the skill. |
-| `mcp` | Start the MCP server. |
-| `reload` | Drop the index and reprocess the workspace ad-hoc |
+| `init` | Fully index the workspace.  |
+| `mcp` | Start the MCP server (used by MCP host). |
 
 ## Benchmark Evaluation
 

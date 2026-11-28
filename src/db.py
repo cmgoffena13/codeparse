@@ -1,4 +1,5 @@
 import sqlite3
+import sys
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -56,13 +57,13 @@ def cleanup_orphan_indexes() -> list[Path]:
     for db_file, root in index_workspace_paths():
         if root.is_dir():
             continue
-        print(f"Removing index for missing workspace {root}")
+        print(f"Removing index for missing workspace {root}", file=sys.stderr)
         db_file.unlink(missing_ok=True)
         db_file.with_suffix(".db-wal").unlink(missing_ok=True)
         db_file.with_suffix(".db-shm").unlink(missing_ok=True)
         removed.append(db_file)
     if not removed:
-        print("No orphan indexes found.")
+        print("No orphan indexes found.", file=sys.stderr)
     return removed
 
 

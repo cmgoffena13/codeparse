@@ -117,14 +117,14 @@ def test_cleanup_orphan_indexes_removes_missing_workspaces_only(
     gone.rmdir()
 
     removed = cleanup_orphan_indexes()
-    out = capsys.readouterr().out
+    err = capsys.readouterr().err
 
     assert removed == [gone_file]
     assert not gone_file.exists()
     assert keep_file.exists()
-    assert f"Removing index for missing workspace {gone.resolve()}" in out
+    assert f"Removing index for missing workspace {gone.resolve()}" in err
     assert cleanup_orphan_indexes() == []
-    assert "No orphan indexes found." in capsys.readouterr().out
+    assert "No orphan indexes found." in capsys.readouterr().err
 
 
 def test_delete_files_leaves_session_stats_for_that_file(tmp_path: Path) -> None:

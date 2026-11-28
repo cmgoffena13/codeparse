@@ -7,7 +7,7 @@ from scripts.query import main
 from src.db import CodeDB
 
 
-def test_query_missing_index_requires_reload(
+def test_query_missing_index_requires_init(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -20,7 +20,7 @@ def test_query_missing_index_requires_reload(
         main()
     message = str(exc.value)
     assert "No index" in message
-    assert f"codeparse reload --cwd {tmp_path.resolve()}" in message
+    assert f"codeparse init --cwd {tmp_path.resolve()}" in message
     assert "--reindex" not in message
 
 

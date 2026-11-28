@@ -1,3 +1,4 @@
+import asyncio
 import os
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ def test_bare_codeparse_prints_help(
     assert help_banner() in out
     assert "usage:" in out
     assert "mcp" in out
-    assert "reload" in out
+    assert "init" in out
     assert "sync" not in out
 
 
@@ -286,14 +287,14 @@ def test_install_mcp_cli_exits_one_when_nothing_written(
     assert main() == 1
 
 
-def test_reload_recreates_the_index(
+def test_init_recreates_the_index(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
 ) -> None:
     (tmp_path / ".gitignore").write_text("# fixture\n", encoding="utf-8")
     (tmp_path / "mod.py").write_text("def hello():\n    return 1\n", encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", ["codeparse", "reload", "--cwd", str(tmp_path)])
+    monkeypatch.setattr(sys, "argv", ["codeparse", "init", "--cwd", str(tmp_path)])
     assert main() == 0
     assert "Indexed" in capsys.readouterr().err
 
@@ -325,22 +326,33 @@ def test_reload_recreates_the_index(
         db.close()
 
 
-def test_cleanup_command_exits_zero(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_lifespan_cleans_orphan_indexes_on_startup(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(sys, "argv", ["codeparse", "cleanup"])
-    monkeypatch.setattr("src.app.cleanup_orphan_indexes", list)
-    assert main() == 0
-    assert capsys.readouterr().err == ""
+    from src.codeparse_mcp.server import _lifespan
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        "src.codeparse_mcp.server.cleanup_orphan_indexes",
+        lambda: calls.append("cleanup") or [],
+    )
+    monkeypatch.setattr("src.codeparse_mcp.server.index_root", lambda: tmp_path)
+
+    async def run() -> None:
+        async with _lifespan(MagicMock()):
+            calls.append("yielded")
+
+    asyncio.run(run())
+    assert calls == ["cleanup", "yielded"]
 
 
-def test_reload_missing_cwd_exits_one(
+def test_init_missing_cwd_exits_one(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
 ) -> None:
     missing = tmp_path / "gone"
-    monkeypatch.setattr(sys, "argv", ["codeparse", "reload", "--cwd", str(missing)])
+    monkeypatch.setattr(sys, "argv", ["codeparse", "init", "--cwd", str(missing)])
     assert main() == 1
     assert "Not a directory" in capsys.readouterr().err
 
@@ -414,6 +426,10 @@ def test_uninstall_removes_server_and_skill(
         "src.cli.install_mcp.run_cli_command",
         lambda command: calls.append(command),
     )
+    binary = tmp_path / "codeparse"
+    binary.write_bytes(b"fake")
+    monkeypatch.setattr("src.app.is_compiled", lambda: True)
+    monkeypatch.setattr("src.app.binary_path", lambda: binary)
     monkeypatch.setattr(sys, "argv", ["codeparse", "uninstall"])
 
     assert main() == 0
@@ -436,6 +452,8 @@ def test_uninstall_removes_server_and_skill(
     assert "noop" in goose_text
     assert not skill.exists()
     assert (skills / "other").is_dir()
+    assert not binary.exists()
+    assert not binary.with_name(binary.name + ".old").exists()
     assert calls == [
         ["/usr/bin/claude", "mcp", "remove", "codeparse", "--scope", "user"],
         ["/usr/bin/claude", "mcp", "remove", "codeparse", "--scope", "local"],
@@ -444,6 +462,7 @@ def test_uninstall_removes_server_and_skill(
     out = capsys.readouterr().out
     assert f"Removed mcp server config from {tmp_path / '.cursor' / 'mcp.json'}" in out
     assert f"Removed skill → {skill}" in out
+    assert f"Removed binary → {binary}" in out
 
 
 def test_uninstall_with_nothing_installed_exits_zero(
@@ -455,11 +474,73 @@ def test_uninstall_with_nothing_installed_exits_zero(
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.setattr("src.cli.install_mcp.find_claude_command", lambda: None)
     monkeypatch.setattr("src.cli.install_mcp.find_gemini_command", lambda: None)
+    monkeypatch.setattr("src.app.is_compiled", lambda: False)
     monkeypatch.setattr(sys, "argv", ["codeparse", "uninstall"])
     assert main() == 0
     out = capsys.readouterr().out
     assert "No MCP server entries found." in out
     assert "No codeparse skill found." in out
+    assert "Removed binary" not in out
+
+
+def test_uninstall_reports_binary_removal_failure(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "codeparse"
+
+    class LockedBinary:
+        name = "codeparse"
+
+        def with_name(self, name: str) -> Path:
+            return path.with_name(name)
+
+        def replace(self, _target: Path) -> Path:
+            raise OSError("busy")
+
+        def __str__(self) -> str:
+            return str(path)
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.setattr("src.cli.install_mcp.find_claude_command", lambda: None)
+    monkeypatch.setattr("src.cli.install_mcp.find_gemini_command", lambda: None)
+    monkeypatch.setattr("src.app.is_compiled", lambda: True)
+    monkeypatch.setattr("src.app.binary_path", LockedBinary)
+    monkeypatch.setattr(sys, "argv", ["codeparse", "uninstall"])
+    assert main() == 1
+    assert "Failed to remove binary" in capsys.readouterr().err
+
+
+def test_uninstall_keeps_old_binary_when_unlink_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    binary = tmp_path / "codeparse"
+    binary.write_bytes(b"fake")
+    old = binary.with_name(binary.name + ".old")
+
+    real_unlink = Path.unlink
+
+    def unlink_old_fails(self: Path, missing_ok: bool = False) -> None:
+        if self == old:
+            raise OSError("busy")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.setattr("src.cli.install_mcp.find_claude_command", lambda: None)
+    monkeypatch.setattr("src.cli.install_mcp.find_gemini_command", lambda: None)
+    monkeypatch.setattr("src.app.is_compiled", lambda: True)
+    monkeypatch.setattr("src.app.binary_path", lambda: binary)
+    monkeypatch.setattr(Path, "unlink", unlink_old_fails)
+    monkeypatch.setattr(sys, "argv", ["codeparse", "uninstall"])
+    assert main() == 0
+    assert not binary.exists()
+    assert old.exists()
+    assert f"Removed binary → {binary}" in capsys.readouterr().out
 
 
 def test_install_reports_client_cli_failures(
@@ -546,6 +627,7 @@ def test_uninstall_invalid_config_exits_one(
     (tmp_path / ".cursor" / "mcp.json").write_text("{not json", encoding="utf-8")
     monkeypatch.setattr("src.cli.install_mcp.find_claude_command", lambda: None)
     monkeypatch.setattr("src.cli.install_mcp.find_gemini_command", lambda: None)
+    monkeypatch.setattr("src.app.is_compiled", lambda: False)
     monkeypatch.setattr(sys, "argv", ["codeparse", "uninstall"])
     assert main() == 1
     assert "Failed to uninstall codeparse" in capsys.readouterr().err

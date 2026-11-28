@@ -24,7 +24,7 @@ DEFAULT_ROOT = REPO_ROOT / "eval" / "cache" / "sqlmesh"
 def _open_db(root: Path) -> CodeDB:
     db_file = db_path_for_index_root(root)
     if not db_file.exists():
-        raise SystemExit(f"No index at {db_file}\nIndex first (codeparse reload --cwd {root}).")
+        raise SystemExit(f"No index at {db_file}\nIndex first (codeparse init --cwd {root}).")
     return CodeDB(root)
 
 

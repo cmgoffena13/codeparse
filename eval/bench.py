@@ -98,7 +98,7 @@ def reload_sqlmesh(sqlmesh: Path) -> None:
             "python",
             "-m",
             "src.app",
-            "reload",
+            "init",
             "--cwd",
             str(sqlmesh),
         ],

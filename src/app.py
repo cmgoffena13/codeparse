@@ -1,11 +1,12 @@
+import contextlib
 import os
 import sys
 from pathlib import Path
 
 from src.cli.commands import build_arg_parser, make_parser
-from src.db import cleanup_orphan_indexes, remove_index_files
+from src.db import remove_index_files
 from src.git_utils import is_git_controlled
-from src.utils import get_code_parse_config_dir, get_version
+from src.utils import binary_path, get_code_parse_config_dir, get_version, is_compiled
 
 
 def _require_dir(path: Path) -> Path | None:
@@ -27,7 +28,7 @@ def _require_indexable_root(path: Path) -> Path | None:
     return root
 
 
-def _run_reload(root: Path) -> int:
+def _run_init(root: Path) -> int:
     from src.db import CodeDB
     from src.processor import CodeProcessor
 
@@ -64,11 +65,11 @@ def main() -> int:
     if args.version:
         print(f"codeparse version: {get_version()}")
         return 0
-    if args.command == "reload":
+    if args.command == "init":
         root = _require_indexable_root(args.cwd)
         if root is None:
             return 1
-        return _run_reload(root)
+        return _run_init(root)
     if args.command == "install":
         from src.cli.install_mcp import install_mcp
         from src.codeparse_mcp.skill import sync_skill
@@ -89,10 +90,21 @@ def main() -> int:
         ok = uninstall_mcp()
         remove_skill()
         remove_index_files()
+        if is_compiled():
+            exe = binary_path()
+            old = exe.with_name(exe.name + ".old")
+            try:
+                with contextlib.suppress(OSError):
+                    old.unlink(missing_ok=True)
+                exe.replace(old)
+                with contextlib.suppress(OSError):
+                    old.unlink()
+            except OSError as exc:
+                print(f"Failed to remove binary {exe}: {exc}", file=sys.stderr)
+                ok = False
+            else:
+                print(f"Removed binary → {exe}")
         return 0 if ok else 1
-    if args.command == "cleanup":
-        cleanup_orphan_indexes()
-        return 0
     if args.command == "update":
         from src.cli.upgrade import upgrade
 

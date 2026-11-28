@@ -47,11 +47,7 @@ def make_parser() -> argparse.ArgumentParser:
     )
     subparsers.add_parser(
         "uninstall",
-        help="Remove the codeparse MCP server, skill, and indexes",
-    )
-    subparsers.add_parser(
-        "cleanup",
-        help="Remove indexes whose workspace directories no longer exist",
+        help="Remove the codeparse MCP server, skill, indexes, and binary",
     )
     update_parser = subparsers.add_parser(
         "update",
@@ -75,15 +71,15 @@ def make_parser() -> argparse.ArgumentParser:
         help="Workspace root to index (default: current directory)",
     )
 
-    reload_parser = subparsers.add_parser(
-        "reload",
-        help="Drop the index and reprocess the workspace",
+    init_parser = subparsers.add_parser(
+        "init",
+        help="Fully index the workspace",
     )
-    reload_parser.add_argument(
+    init_parser.add_argument(
         "--cwd",
         type=Path,
         default=Path.cwd(),
-        help="Workspace root to index (default: current directory)",
+        help="Workspace root to initialize (default: current directory)",
     )
 
     return parser

@@ -19,7 +19,7 @@ from src.codeparse_mcp.skill import DESCRIPTION, materialize_skill
 from src.codeparse_mcp.symbol import get_symbol as run_get_symbol
 from src.codeparse_mcp.symbol_at_lines import get_symbol_at_lines as run_get_symbol_at_lines
 from src.codeparse_mcp.symbol_relations import get_symbol_relations as run_get_symbol_relations
-from src.db import CodeDB
+from src.db import CodeDB, cleanup_orphan_indexes
 from src.processor import CodeProcessor
 from src.utils import get_code_parse_config_dir
 
@@ -43,6 +43,7 @@ def index_root() -> Path:
 @asynccontextmanager
 async def _lifespan(_app: FastMCP) -> AsyncGenerator[dict[str, Any]]:
     get_code_parse_config_dir()
+    cleanup_orphan_indexes()
     root = index_root()
     db = CodeDB(root)
     processor: CodeProcessor = CodeProcessor(db, root)
