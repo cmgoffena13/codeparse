@@ -23,6 +23,7 @@ def test_bare_codeparse_prints_help(
     assert "usage:" in out
     assert "mcp" in out
     assert "init" in out
+    assert "reload" not in out
     assert "sync" not in out
 
 
@@ -295,6 +296,18 @@ def test_init_recreates_the_index(
     (tmp_path / ".gitignore").write_text("# fixture\n", encoding="utf-8")
     (tmp_path / "mod.py").write_text("def hello():\n    return 1\n", encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["codeparse", "init", "--cwd", str(tmp_path)])
+    assert main() == 0
+    assert "Indexed" in capsys.readouterr().err
+
+
+def test_reload_alias_still_indexes(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    (tmp_path / ".gitignore").write_text("# fixture\n", encoding="utf-8")
+    (tmp_path / "mod.py").write_text("def hello():\n    return 1\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["codeparse", "reload", "--cwd", str(tmp_path)])
     assert main() == 0
     assert "Indexed" in capsys.readouterr().err
 

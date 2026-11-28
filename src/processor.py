@@ -10,6 +10,7 @@ from typing import TypeVar
 import xxhash
 
 from src.assigner import GlobalIDAssigner
+from src.cli.progress import ProgressBar
 from src.db import TABLE_BATCH_MAP, CodeDB
 from src.git_utils import path_spec_for_indexing, relative_path_is_ignored
 from src.parsers.class_catalog import ClassCatalog
@@ -61,6 +62,7 @@ class CodeProcessor:
         self.files_skipped: int = 0
         self.files_indexed: int = 0
         self._added_external_qns: set[str] = set()
+        self._progress: ProgressBar | None = None
         # One SQLite connection + mutable snapshots: serialize index + reads.
         self._lock = threading.RLock()
 
@@ -294,6 +296,8 @@ class CodeProcessor:
     ) -> None:
         for file_name in file_names:
             self._process_file(file_name, directory_path, dir_rel, full)
+            if self._progress is not None:
+                self._progress.update(self._progress.current + 1)
 
     def _rewrite_pending_references(self) -> None:
         for reference in self.db_batches["symbol_references"]:
@@ -332,6 +336,7 @@ class CodeProcessor:
         self.files_skipped = 0
         self.files_indexed = 0
         self._added_external_qns = set()
+        self._progress = None
         for entry in self.directories_snapshot.values():
             entry["seen"] = False
         for entry in self.files_snapshot.values():
@@ -353,6 +358,7 @@ class CodeProcessor:
         if not self.class_catalog.by_qualified_name:
             self.class_catalog.seed_from_db(self.db.connection)
         root_s = str(self.root)
+        pending_files: list[tuple[list[str], str, str]] = []
         for directory_path, directory_names, file_names in os.walk(root_s):
             dir_rel = (
                 ""
@@ -379,7 +385,17 @@ class CodeProcessor:
             ]
 
             self._process_directories(directory_names, dir_rel)
-            self._process_files(file_names, directory_path, dir_rel, full)
+            if full:
+                pending_files.append((list(file_names), directory_path, dir_rel))
+            else:
+                self._process_files(file_names, directory_path, dir_rel, full)
+
+        if full:
+            total = sum(len(file_names) for file_names, _directory_path, _dir_rel in pending_files)
+            self._progress = ProgressBar(total, label="Indexing")
+            self._progress.update(0)
+            for file_names, directory_path, dir_rel in pending_files:
+                self._process_files(file_names, directory_path, dir_rel, full)
 
         self.cleanup_deleted_file_symbols()
         self.db.delete_files(self.files_snapshot)
@@ -404,6 +420,8 @@ class CodeProcessor:
 
         self.db.set_watermark(self.last_full_parse, self.last_incremental)
         self._bulk_operations()
+        if self._progress is not None:
+            self._progress.finish()
 
         duration_ms = round((time.perf_counter() - start_time) * 1000)
         indexed = (

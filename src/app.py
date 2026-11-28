@@ -56,6 +56,9 @@ def main() -> int:
 
         sync_skill()
         return 0
+    # TODO: Remove after a few releases. Migrated from reload to init.
+    if len(sys.argv) > 1 and sys.argv[1] == "reload":
+        sys.argv[1] = "init"
     args = build_arg_parser()
     if args.info:
         cli_path = Path(sys.argv[0]).resolve()
