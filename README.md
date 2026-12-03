@@ -18,8 +18,21 @@ CodeParse is a codebase indexer that gives agents fast, accurate, and compact co
 
 ## Install MCP Server and Skill
 
-1. Put the `codeparse` binary on your PATH (release asset or `make compile` → `dist/codeparse`).
-2. `codeparse install`
+macOS / Linux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/cmgoffena13/codeparse/main/install.sh | sh
+codeparse install
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/cmgoffena13/codeparse/main/install.ps1 | iex
+codeparse install
+```
+
+Installs (and overwrites) `~/.local/bin/codeparse` on macOS/Linux, or `%LOCALAPPDATA%\codeparse\codeparse.exe` on Windows. From source: `make compile` → `dist/codeparse`.
 
 ## Tools
 
