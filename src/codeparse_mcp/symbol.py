@@ -142,7 +142,7 @@ def get_symbol(db: CodeDB, qualified_name: str, *, include_tests: bool) -> str:
 
     row = db.connection.execute(_SYMBOL_ROW_SQL, (key,)).fetchone()
     if row is None:
-        return f"No symbol with qualified_name {key!r} was found."
+        return "No symbol found."
 
     path = row["file_path"]
     start_line = int(row["start_line"])

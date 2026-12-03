@@ -17,7 +17,7 @@ def load_indexed_file(db: CodeDB, file_path: str) -> tuple[str, Row | None]:
             (path,),
         ).fetchone()
         if found is None:
-            error = f"No file matches {path!r}."
+            error = "No file found."
         else:
             row = found
     return error, row

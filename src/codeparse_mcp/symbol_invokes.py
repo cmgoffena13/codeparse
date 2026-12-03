@@ -66,5 +66,5 @@ def get_symbol_invokes(
     result = "No symbol name given; pass a non-empty qualified_name."
     if key:
         rows = list(db.connection.execute(_INVOKES_SQL, (key,)))
-        result = _format_invoke_rows(rows, page=page) if rows else "No invokes found."
+        result = _format_invoke_rows(rows, page=page) if rows else "No relations found."
     return result

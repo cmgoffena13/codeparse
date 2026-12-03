@@ -42,6 +42,19 @@ def _index(tmp_path: Path) -> Path:
     return tmp_path
 
 
+def test_symbol_missing_returns_no_symbol_found(tmp_path: Path) -> None:
+    root = _index(tmp_path)
+    db = CodeDB(root)
+    try:
+        assert get_symbol(db, "pkg.target.missing", include_tests=False) == "No symbol found."
+        assert (
+            get_symbol_relations(db, "pkg.target.missing", include_tests=False)
+            == "No relations found."
+        )
+    finally:
+        db.close()
+
+
 def test_symbol_context_definition_only(tmp_path: Path) -> None:
     root = _index(tmp_path)
     db = CodeDB(root)
@@ -207,7 +220,7 @@ def test_symbol_references_none(tmp_path: Path) -> None:
     db = CodeDB(root)
     try:
         out = get_symbol_references(db, "pkg.target.missing", include_tests=False)
-        assert out == "No references found."
+        assert out == "No relations found."
     finally:
         db.close()
 
@@ -220,10 +233,10 @@ def test_symbol_invokes_lists_callees(tmp_path: Path) -> None:
         assert "## Calls" not in out
         assert "pkg.target.helper (C)" in out
         assert "pkg/target.py" in out
-        assert "No invokes found." not in out
+        assert "No relations found." not in out
 
         none = get_symbol_invokes(db, "pkg.target.helper")
-        assert none == "No invokes found."
+        assert none == "No relations found."
     finally:
         db.close()
 

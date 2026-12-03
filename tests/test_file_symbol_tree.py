@@ -58,7 +58,7 @@ def test_file_symbol_tree_reports_missing_file(tmp_path: Path) -> None:
     root = _index(tmp_path)
     db = CodeDB(root)
     try:
-        assert get_file_symbol_tree(db, "pkg/missing.py") == "No file matches 'pkg/missing.py'."
+        assert get_file_symbol_tree(db, "pkg/missing.py") == "No file found."
         assert get_file_symbol_tree(db, "") == "file_path is empty"
     finally:
         db.close()

@@ -77,5 +77,5 @@ def get_symbol_references(
                 (key,),
             )
         )
-        result = _format_reference_rows(rows, page=page) if rows else "No references found."
+        result = _format_reference_rows(rows, page=page) if rows else "No relations found."
     return result
